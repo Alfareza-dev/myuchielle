@@ -10,10 +10,14 @@ import {
   Image as ImageIcon, 
   Zap, 
   Store,
-  LogOut
+  LogOut,
+  ExternalLink,
+  Users,
+  Receipt
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { createClient } from "@/lib/supabase/client";
+
+import { clearBrandingCookie } from "@/app/actions";
 
 const menuItems = [
   { name: "Dashboard", href: "/admin/dashboard", icon: LayoutDashboard },
@@ -21,24 +25,45 @@ const menuItems = [
   { name: "Kategori", href: "/admin/categories", icon: Tags },
   { name: "Banner", href: "/admin/banners", icon: ImageIcon },
   { name: "Flash Sale", href: "/admin/flash-sale", icon: Zap },
+  { name: "Transaksi", href: "/admin/transactions", icon: Receipt },
+  { name: "Pengguna", href: "/admin/users", icon: Users },
   { name: "Info Toko", href: "/admin/store-config", icon: Store },
 ];
 
-export function AdminSidebar({ 
-  isOpen, 
-  setIsOpen 
-}: { 
-  isOpen: boolean; 
-  setIsOpen: (v: boolean) => void 
-}) {
+interface AdminSidebarProps {
+  branding: {
+    storeName: string;
+    brandEmoji: string;
+    themeColor: string;
+  };
+  // Props opsional untuk mode mobile controlled (dari AdminMobileHeader)
+  isMobileControlled?: boolean;
+  isOpen?: boolean;
+  setIsOpen?: (v: boolean) => void;
+}
+
+export function AdminSidebar({
+  branding,
+  isMobileControlled = false,
+  isOpen: externalIsOpen,
+  setIsOpen: externalSetIsOpen,
+}: AdminSidebarProps) {
   const pathname = usePathname();
+  const [internalIsOpen, setInternalIsOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  // Gunakan external state jika dikontrol dari luar (mobile header)
+  const isOpen = isMobileControlled ? (externalIsOpen ?? false) : internalIsOpen;
+  const setIsOpen = isMobileControlled
+    ? (externalSetIsOpen ?? setInternalIsOpen)
+    : setInternalIsOpen;
 
   const handleLogout = async () => {
     try {
       setIsLoggingOut(true);
-      const supabase = createClient();
-      await supabase.auth.signOut();
+      await fetch("/api/auth/logout", { method: "POST" });
+      // Hapus branding cookie saat logout agar tidak tertinggal
+      await clearBrandingCookie();
     } catch (err) {
       console.error("Logout error:", err);
     } finally {
@@ -58,15 +83,16 @@ export function AdminSidebar({
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-pink-100 shadow-[4px_0_24px_rgba(244,114,182,0.05)] z-50 transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
+        className={`fixed top-0 left-0 h-full w-64 bg-white border-r border-primary-bg-soft shadow-[4px_0_24px_rgba(244,114,182,0.05)] z-50 transform transition-transform duration-300 ease-in-out lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
         <div className="flex flex-col h-full">
           {/* Logo Area */}
-          <div className="h-16 flex items-center px-6 border-b border-pink-50">
-            <h1 className="text-xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-400 to-pink-600 tracking-tight">
-              Myuchielle Admin
+          <div className="h-16 flex items-center px-6 border-b border-primary-bg-soft">
+            <h1 className="text-xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-primary to-primary-hover tracking-tight truncate">
+              {/* Tidak ada default "Katalog Digital" — data dari server */}
+              {branding.storeName} Admin
             </h1>
           </div>
 
@@ -83,16 +109,16 @@ export function AdminSidebar({
                   onClick={() => setIsOpen(false)}
                   className={`flex items-center gap-3 px-4 py-3 rounded-2xl transition-all duration-200 ${
                     isActive
-                      ? "bg-pink-50 text-pink-600 font-bold"
-                      : "text-gray-500 hover:bg-pink-50/50 hover:text-pink-500 font-medium"
+                      ? "bg-primary-bg-soft text-primary-hover font-bold"
+                      : "text-gray-500 hover:bg-primary-bg-soft/50 hover:text-primary font-medium"
                   }`}
                 >
-                  <Icon size={20} className={isActive ? "text-pink-500" : ""} />
+                  <Icon size={20} className={isActive ? "text-primary" : ""} />
                   {item.name}
                   {isActive && (
                     <motion.div
                       layoutId="sidebar-active"
-                      className="absolute left-0 w-1 h-8 bg-pink-500 rounded-r-full"
+                      className="absolute left-0 w-1 h-8 bg-primary rounded-r-full"
                       initial={false}
                       transition={{ type: "spring", stiffness: 300, damping: 30 }}
                     />
@@ -103,7 +129,17 @@ export function AdminSidebar({
           </nav>
 
           {/* Bottom Action */}
-          <div className="p-4 border-t border-pink-50">
+          <div className="p-4 border-t border-primary-bg-soft flex flex-col gap-2">
+            {/* Lihat Toko */}
+            <Link
+              href="/"
+              target="_blank"
+              onClick={() => setIsOpen(false)}
+              className="w-full flex items-center gap-3 px-4 py-3 rounded-2xl text-gray-500 hover:bg-gray-50 font-medium transition-colors"
+            >
+              <ExternalLink size={20} />
+              Lihat Toko
+            </Link>
             <button
               onClick={handleLogout}
               disabled={isLoggingOut}

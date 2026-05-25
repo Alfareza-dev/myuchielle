@@ -125,7 +125,7 @@ export function ImageUploader({
           </div>
         </div>
       ) : (
-        <div className={`relative w-full ${aspectRatio} bg-pink-50/50 border-2 border-dashed border-pink-200 hover:border-pink-400 hover:bg-pink-50 rounded-xl flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors`}>
+        <div className={`relative w-full ${aspectRatio} bg-primary-bg-soft/50 border-2 border-dashed border-primary/20 hover:border-primary hover:bg-primary-bg-soft rounded-xl flex flex-col items-center justify-center gap-2 cursor-pointer transition-colors`}>
           <input 
             type="file" 
             accept="image/*" 
@@ -134,14 +134,14 @@ export function ImageUploader({
             className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
           />
           {phase === "compressing" && (
-            <div className="flex flex-col items-center gap-2 text-pink-400">
-              <div className="w-8 h-8 border-4 border-pink-200 border-t-pink-500 rounded-full animate-spin" />
+            <div className="flex flex-col items-center gap-2 text-primary">
+              <div className="w-8 h-8 border-4 border-primary/20 border-t-pink-500 rounded-full animate-spin" />
               <span className="text-xs font-semibold">{progress}</span>
             </div>
           )}
           {phase === "uploading" && (
-            <div className="flex flex-col items-center gap-2 text-pink-400">
-              <div className="w-8 h-8 border-4 border-pink-200 border-t-pink-500 rounded-full animate-spin" />
+            <div className="flex flex-col items-center gap-2 text-primary">
+              <div className="w-8 h-8 border-4 border-primary/20 border-t-pink-500 rounded-full animate-spin" />
               <span className="text-xs font-semibold">Mengupload...</span>
             </div>
           )}
@@ -153,7 +153,7 @@ export function ImageUploader({
           )}
           {phase === "idle" && (
             <>
-              <UploadCloud size={32} className="text-pink-300" />
+              <UploadCloud size={32} className="text-primary/70" />
               <div className="text-center px-4">
                 <p className="text-sm font-bold text-gray-700">Pilih Gambar</p>
                 <p className="text-xs text-gray-400 mt-0.5">JPG, PNG (Auto-compress ke ≤1MB)</p>

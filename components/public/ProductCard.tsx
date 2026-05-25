@@ -27,13 +27,13 @@ export function ProductCard({ product }: ProductCardProps) {
 
   return (
     <Link href={`/product/${product.slug}`} className={`block h-full group ${isOutOfStock ? 'pointer-events-none' : ''}`}>
-      <div className={`bg-white rounded-3xl p-3 shadow-pink-soft border border-pink-50 flex flex-col gap-2 hover:scale-105 transition-transform duration-300 cursor-pointer h-full hover:shadow-[0_8px_32px_rgba(244,114,182,0.2)] ${isOutOfStock ? 'opacity-50 grayscale' : ''}`}>
+      <div className={`bg-white rounded-3xl p-3 shadow-primary-soft border border-primary-bg-soft flex flex-col gap-2 hover:scale-105 transition-transform duration-300 cursor-pointer h-full hover:shadow-primary-soft ${isOutOfStock ? 'opacity-50 grayscale' : ''}`}>
         <div className="relative w-full aspect-square rounded-2xl overflow-hidden">
           {/* Gradient background as base layer */}
           <div
             className="absolute inset-0 group-hover:scale-110 transition-transform duration-500"
             style={{
-              background: `linear-gradient(135deg, ${product.gradient_from || '#f472b6'} 0%, ${product.gradient_to || '#ec4899'} 100%)`,
+              background: `linear-gradient(135deg, ${product.gradient_from || 'var(--color-primary-bg-soft)'} 0%, ${product.gradient_to || 'var(--color-primary)'} 100%)`,
             }}
           />
           {/* Decorative glow */}
@@ -47,6 +47,7 @@ export function ProductCard({ product }: ProductCardProps) {
               fill
               sizes="(max-width: 768px) 50vw, 33vw"
               className="object-cover group-hover:scale-110 transition-transform duration-500 z-[1]"
+              priority={true}
             />
           ) : (
             <div className="absolute inset-0 flex items-center justify-center">

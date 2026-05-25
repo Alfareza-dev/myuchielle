@@ -1,32 +1,60 @@
-"use client";
-
-import { useState } from "react";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
-import { Menu } from "lucide-react";
+import { AdminMobileHeader } from "@/components/admin/AdminMobileHeader";
+import { getStoreConfig } from "@/lib/store";
+import { getThemeConfig } from "@/lib/themes";
+import { getCurrentUser } from "@/lib/auth";
+import { redirect } from "next/navigation";
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  // ── 🛡️ Server-Side Guard (Lapis Kedua) ────────────────────────────────────
+  // Proxy sudah melindungi di layer pertama, tapi kita tambahkan
+  // pengecekan server-side di layout sebagai defense-in-depth.
+  const user = await getCurrentUser();
+  if (!user) {
+    redirect("/admin/login");
+  }
+
+  if (user.role !== "admin") {
+    // User terdaftar tapi bukan admin → tendang ke beranda
+    redirect("/");
+  }
+
+  // ── Fetch branding server-side ─────────────────────────────────────────────
+  const config = await getStoreConfig();
+  const themeConfig = getThemeConfig(config.theme_color);
+
+  const branding = {
+    storeName: config.name,
+    brandEmoji: config.brand_emoji,
+    themeColor: config.theme_color,
+  };
 
   return (
-    <div className="min-h-screen bg-[#FDF8FA] flex">
-      <AdminSidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
-      
+    <div
+      className="min-h-screen bg-[#FDF8FA] flex"
+      style={{
+        "--theme-primary": themeConfig.primary,
+        "--theme-hover": themeConfig.hover,
+        "--theme-bg-soft": themeConfig.bgSoft,
+      } as React.CSSProperties}
+    >
+      {/* Desktop Sidebar */}
+      <div className="hidden lg:block">
+        <AdminSidebar branding={branding} />
+      </div>
+
       {/* Main Content Area */}
       <div className="flex-1 lg:ml-64 flex flex-col min-w-0">
-        {/* Mobile Header */}
-        <header className="lg:hidden h-16 bg-white border-b border-pink-100 flex items-center px-4 sticky top-0 z-30">
-          <button
-            onClick={() => setIsSidebarOpen(true)}
-            className="p-2 -ml-2 rounded-xl text-gray-600 hover:bg-pink-50 hover:text-pink-500 transition-colors"
-          >
-            <Menu size={24} />
-          </button>
-          <span className="ml-2 font-bold text-gray-800">Myuchielle Admin</span>
-        </header>
+        {/* Mobile Header + Sidebar */}
+        <AdminMobileHeader
+          storeName={branding.storeName}
+          brandEmoji={branding.brandEmoji}
+          themeColor={branding.themeColor}
+        />
 
         {/* Page Content */}
         <main className="flex-1 p-4 md:p-8">

@@ -2,6 +2,7 @@
 import { createClient } from "@/lib/supabase/server";
 import type { Metadata } from "next";
 import { ProductDetailClient } from "./ProductDetailClient";
+import { getStoreConfig } from "@/lib/store";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -18,24 +19,27 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     .eq("is_active", true)
     .single();
 
+  const config = await getStoreConfig();
+
   if (!product) {
     return {
-      title: "Produk Tidak Ditemukan | Myuchielle",
-      description: "Produk yang Anda cari tidak tersedia.",
+      title: "Halaman Tidak Ditemukan",
+      description: config.meta_description,
     };
   }
 
-  const title = `${product.name} | Myuchielle`;
+  const pageTitle = product.name;
+  const ogTitle = `${product.name} | ${config.name}`;
   const description =
     product.description
       ? product.description.slice(0, 160)
-      : `Beli ${product.name} di Myuchielle — katalog produk digital terpercaya.`;
+      : `Beli ${product.name} di ${config.name} — ${config.tagline || 'katalog produk digital terpercaya'}.`;
 
   return {
-    title,
+    title: pageTitle,
     description,
     openGraph: {
-      title,
+      title: ogTitle,
       description,
       images: product.image_url
         ? [{ url: product.image_url, width: 1200, height: 630 }]
@@ -44,7 +48,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: ogTitle,
       description,
       images: product.image_url ? [product.image_url] : [],
     },

@@ -18,8 +18,8 @@ export function CategoryTabs({ categories, activeCategory, onCategoryChange }: C
             onClick={() => onCategoryChange(tab.id)}
             className={`snap-start shrink-0 px-4 py-2 rounded-full text-sm font-semibold transition-all shadow-sm ${
               activeCategory === tab.id
-                ? "bg-accent text-white shadow-pink-soft scale-105"
-                : "bg-white text-gray-600 border border-pink-100 hover:bg-pink-50"
+                ? "bg-accent text-white shadow-primary-soft scale-105"
+                : "bg-white text-gray-600 border border-primary-bg-soft hover:bg-primary-bg-soft"
             }`}
           >
             {tab.name}

@@ -182,7 +182,7 @@ export default function AdminCategoriesPage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)] overflow-hidden"
+            className="bg-white rounded-[24px] border border-primary-bg-soft shadow-primary-soft overflow-hidden"
           >
             <div className="p-5 border-b border-gray-100 bg-gray-50/50">
               <h2 className="text-sm font-bold text-gray-700">Daftar Kategori ({categories.length})</h2>
@@ -197,10 +197,10 @@ export default function AdminCategoriesPage() {
                   value={category}
                   key={category.id} 
                   onDragEnd={syncOrderToDB}
-                  className={`flex items-center justify-between p-4 ${idx !== categories.length - 1 ? 'border-b border-gray-100' : ''} hover:bg-pink-50/30 transition-colors group bg-white`}
+                  className={`flex items-center justify-between p-4 ${idx !== categories.length - 1 ? 'border-b border-gray-100' : ''} hover:bg-primary-bg-soft/30 transition-colors group bg-white`}
                 >
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="p-1 text-gray-300 hover:text-pink-500 cursor-grab active:cursor-grabbing transition-colors" title="Drag to reorder">
+                    <div className="p-1 text-gray-300 hover:text-primary cursor-grab active:cursor-grabbing transition-colors" title="Drag to reorder">
                       <GripVertical size={16} />
                     </div>
                     
@@ -210,13 +210,13 @@ export default function AdminCategoriesPage() {
                           type="text"
                           value={editingCat.emoji}
                           onChange={(e) => setEditingCat({...editingCat, emoji: e.target.value})}
-                          className="w-12 h-10 bg-gray-50 border border-gray-200 rounded-xl text-xl text-center focus:outline-none focus:ring-2 focus:ring-pink-400/50"
+                          className="w-12 h-10 bg-gray-50 border border-gray-200 rounded-xl text-xl text-center focus:outline-none focus:ring-2 focus:ring-primary/50"
                         />
                         <input
                           type="text"
                           value={editingCat.name}
                           onChange={(e) => setEditingCat({...editingCat, name: e.target.value})}
-                          className="flex-1 min-w-0 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-pink-400/50 text-gray-800"
+                          className="flex-1 min-w-0 px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-primary/50 text-gray-800"
                         />
                       </div>
                     ) : (
@@ -239,7 +239,7 @@ export default function AdminCategoriesPage() {
                         checked={category.is_active} 
                         onChange={() => toggleCategoryStatus(category.id, category.is_active)} 
                       />
-                      <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-pink-400"></div>
+                      <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                     </label>
 
                     <div className="flex items-center gap-2">
@@ -248,7 +248,7 @@ export default function AdminCategoriesPage() {
                           <button
                             onClick={handleEditSave}
                             disabled={isSavingEdit}
-                            className="px-3 py-1.5 bg-pink-500 text-white text-xs font-bold rounded-lg hover:bg-pink-600 transition-colors disabled:opacity-60"
+                            className="px-3 py-1.5 bg-primary text-white text-xs font-bold rounded-lg hover:bg-primary-hover transition-colors disabled:opacity-60"
                           >
                             {isSavingEdit ? '...' : 'Simpan'}
                           </button>
@@ -340,7 +340,7 @@ export default function AdminCategoriesPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.1 }}
-            className="bg-white p-6 rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)] sticky top-24"
+            className="bg-white p-6 rounded-[24px] border border-primary-bg-soft shadow-primary-soft sticky top-24"
           >
             <h2 className="text-lg font-bold text-gray-800 mb-5">Tambah Cepat</h2>
             
@@ -353,7 +353,7 @@ export default function AdminCategoriesPage() {
                     value={newCat.name}
                     onChange={(e) => setNewCat({...newCat, name: e.target.value})}
                     placeholder="Contoh: Voucher Game"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800"
                   />
                 </div>
                 <div className="col-span-1">
@@ -363,7 +363,7 @@ export default function AdminCategoriesPage() {
                     value={newCat.emoji}
                     onChange={(e) => setNewCat({...newCat, emoji: e.target.value})}
                     placeholder="🎮"
-                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800 text-center"
+                    className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800 text-center"
                   />
                 </div>
               </div>

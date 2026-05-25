@@ -45,7 +45,7 @@ export function FlashSaleBanner({ flashSales }: { flashSales: any[] }) {
   if (isExpired) return null;
 
   return (
-    <div className="mb-8 bg-gradient-to-r from-pink-100 to-pink-50 py-6 rounded-3xl mx-4">
+    <div className="mb-8 bg-gradient-to-r from-primary-bg-soft to-white py-6 rounded-3xl mx-4">
       <div className="px-4 flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
           <h3 className="text-2xl font-bold text-accent flex items-center gap-2">

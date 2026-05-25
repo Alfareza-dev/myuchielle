@@ -2,17 +2,19 @@
 import { useState, useEffect } from "react";
 import { X, Clock, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import Image from "next/image";
 
-const SESSION_KEY = "hasSeenMyuchiellePopup";
+const SESSION_KEY = "hasSeenStoreWelcomePopup";
 
 interface PopupProps {
   title: string;
   message: string;
   storeHours: string;
   extraInfo?: string;
+  imageUrl?: string;
 }
 
-export function PopupModal({ title, message, storeHours, extraInfo }: PopupProps) {
+export function PopupModal({ title, message, storeHours, extraInfo, imageUrl }: PopupProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
@@ -60,29 +62,44 @@ export function PopupModal({ title, message, storeHours, extraInfo }: PopupProps
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ type: "spring", damping: 22, stiffness: 300 }}
-            className="relative w-full max-w-sm bg-white rounded-3xl p-6 shadow-pink-soft z-10"
+            className="relative w-full max-w-sm bg-white rounded-3xl p-6 shadow-primary-soft z-10"
           >
             <button
               onClick={handleClose}
               aria-label="Tutup popup"
-              className="absolute top-4 right-4 p-2 bg-pink-50 text-primary rounded-full hover:bg-pink-100 transition-colors"
+              className="absolute top-4 right-4 p-2 bg-primary-bg-soft text-primary rounded-full hover:bg-primary-bg-soft transition-colors"
             >
               <X size={20} />
             </button>
 
-            {/* Icon */}
-            <div className="w-16 h-16 bg-pink-100 text-primary rounded-full flex items-center justify-center mx-auto mb-4">
-              <Sparkles size={28} />
-            </div>
+            {/* Hero Image or Icon */}
+            {imageUrl ? (
+              <div className="relative w-full h-40 -mt-6 -mx-6 mb-5 rounded-t-3xl overflow-hidden">
+                <Image
+                  src={imageUrl}
+                  alt={title}
+                  fill
+                  priority
+                  loading="eager"
+                  sizes="(max-width: 768px) 90vw, 500px"
+                  className="object-cover"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-white to-transparent" />
+              </div>
+            ) : (
+              <div className="w-16 h-16 bg-primary-bg-soft text-primary rounded-full flex items-center justify-center mx-auto mb-4 mt-2">
+                <Sparkles size={28} />
+              </div>
+            )}
 
             {/* Title & Message */}
-            <h3 className="text-xl font-bold text-gray-800 text-center mb-1">{title}</h3>
+            <h3 className="text-lg sm:text-xl font-bold text-gray-800 text-center mb-1 leading-tight break-words line-clamp-2">{title}</h3>
             <p className="text-gray-500 text-center mb-5">{message}</p>
 
             {/* Store Hours */}
-            <div className="bg-pink-50/80 rounded-2xl px-4 py-3 mb-4">
+            <div className="bg-primary-bg-soft/80 rounded-2xl px-4 py-3 mb-4">
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-pink-100 rounded-full flex items-center justify-center shrink-0">
+                <div className="w-8 h-8 bg-primary-bg-soft rounded-full flex items-center justify-center shrink-0">
                   <Clock size={16} className="text-primary" />
                 </div>
                 <div className="flex flex-col">
@@ -102,7 +119,7 @@ export function PopupModal({ title, message, storeHours, extraInfo }: PopupProps
             {/* CTA */}
             <button
               onClick={handleClose}
-              className="w-full py-3 bg-primary text-white font-bold rounded-xl hover:bg-accent hover:scale-105 transition-all shadow-pink-soft"
+              className="w-full py-3 bg-primary text-white font-bold rounded-xl hover:bg-accent hover:scale-105 transition-all shadow-primary-soft"
             >
               Oke, Lihat Produk! 💕
             </button>

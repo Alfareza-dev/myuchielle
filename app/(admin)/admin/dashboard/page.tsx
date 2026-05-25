@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { Package, FileEdit, Zap, Tags, Search, ArrowUpRight, ArrowDownRight, ChevronUp, ChevronDown, Sparkles } from "lucide-react";
+import { Package, FileEdit, Zap, Tags, Search, ArrowUpRight, ArrowDownRight, ChevronUp, ChevronDown, Sparkles, Image as ImageIcon } from "lucide-react";
+import Image from "next/image";
 import { createClient } from "@/lib/supabase/client";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
@@ -24,6 +25,7 @@ export default function AdminDashboardPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [sortField, setSortField] = useState<SortField>("clicks");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
+  const [paymentMode, setPaymentMode] = useState<"manual" | "gateway">("manual");
 
   const supabase = createClient();
 
@@ -32,28 +34,56 @@ export default function AdminDashboardPage() {
       setIsLoading(true);
       
       const [
+        { data: config },
         { count: totalProducts, data: allProducts },
         { count: drafts },
         { count: flashSales },
         { count: totalCategories, data: allCategories },
-        { count: outOfStock }
+        { data: inventoryData }
       ] = await Promise.all([
+        supabase.from('store_configs').select('payment_mode').eq('id', 1).single(),
         supabase.from('products').select('*', { count: 'exact' }),
         supabase.from('products').select('*', { count: 'exact', head: true }).eq('is_active', false),
-        supabase.from('flash_sales').select('*', { count: 'exact', head: true }).eq('is_active', true),
+        supabase.from('flash_sales').select('*', { count: 'exact', head: true }).eq('is_active', true).gt('end_at', new Date().toISOString()),
         supabase.from('categories').select('*', { count: 'exact' }),
-        supabase.from('products').select('*', { count: 'exact', head: true }).eq('status', 'habis')
+        supabase.from('inventory').select('product_id').eq('is_sold', false)
       ]);
+
+      const mode = config?.payment_mode || 'manual';
+      setPaymentMode(mode);
+
+      // Build stock map for gateway mode
+      const stockMap: Record<number, number> = {};
+      if (mode === 'gateway' && inventoryData) {
+        inventoryData.forEach((inv: any) => {
+          stockMap[inv.product_id] = (stockMap[inv.product_id] || 0) + 1;
+        });
+      }
+
+      let outOfStockCount = 0;
+      if (allProducts) {
+        if (mode === 'manual') {
+          outOfStockCount = allProducts.filter((p: any) => p.status === 'habis').length;
+        } else {
+          outOfStockCount = allProducts.filter((p: any) => (stockMap[p.id] || 0) === 0).length;
+        }
+        
+        // Inject stock data into products
+        const productsWithStock = allProducts.map((p: any) => ({
+          ...p,
+          _stockCount: mode === 'gateway' ? (stockMap[p.id] || 0) : null
+        }));
+        setProducts(productsWithStock);
+      }
 
       setStatsData({
         products: totalProducts || 0,
         drafts: drafts || 0,
         flashSales: flashSales || 0,
         categories: totalCategories || 0,
-        outOfStock: outOfStock || 0
+        outOfStock: outOfStockCount
       });
       
-      if (allProducts) setProducts(allProducts);
       if (allCategories) setCategories(allCategories);
       setIsLoading(false);
     };
@@ -90,6 +120,9 @@ export default function AdminDashboardPage() {
         conversion,
         categoryName,
         isBestSeller: !!p.is_best_seller,
+        stockDisplay: paymentMode === 'manual' 
+          ? (p.status === 'habis' ? 'Habis' : 'Ready') 
+          : `${p._stockCount || 0} Item`,
       };
     });
   }, [products, categoryMap]);
@@ -160,10 +193,10 @@ export default function AdminDashboardPage() {
         </div>
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           {[1,2,3,4].map(i => (
-            <div key={i} className="bg-pink-50 animate-pulse rounded-3xl h-28" />
+            <div key={i} className="bg-primary-bg-soft animate-pulse rounded-3xl h-28" />
           ))}
         </div>
-        <div className="bg-pink-50 animate-pulse rounded-3xl h-64" />
+        <div className="bg-primary-bg-soft animate-pulse rounded-3xl h-64" />
       </div>
     );
   }
@@ -174,6 +207,16 @@ export default function AdminDashboardPage() {
       <div>
         <h1 className="text-2xl font-extrabold text-gray-800 tracking-tight">Dashboard Overview ✨</h1>
         <p className="text-gray-500 text-sm mt-1">Pantau performa produk dan metrik toko Anda hari ini.</p>
+        <div className="mt-3">
+          <span className={`inline-flex items-center gap-2 text-xs font-bold px-3.5 py-1.5 rounded-full border ${
+            paymentMode === 'gateway'
+              ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              : 'bg-amber-50 text-amber-700 border-amber-200'
+          }`}>
+            <span className={`w-2 h-2 rounded-full ${paymentMode === 'gateway' ? 'bg-emerald-500' : 'bg-amber-500'}`} />
+            Status Sistem: {paymentMode === 'gateway' ? 'Payment Gateway' : 'Manual'}
+          </span>
+        </div>
       </div>
 
       {/* Stats Grid */}
@@ -184,7 +227,7 @@ export default function AdminDashboardPage() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.1 }}
-            className="bg-white p-5 rounded-3xl border border-pink-50 shadow-pink-soft"
+            className="bg-white p-5 rounded-3xl border border-primary-bg-soft shadow-primary-soft"
           >
             <div className={`w-10 h-10 ${stat.bg} ${stat.color} rounded-full flex items-center justify-center mb-3`}>
               <stat.icon size={20} />
@@ -200,7 +243,7 @@ export default function AdminDashboardPage() {
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ delay: 0.4 }}
-        className="bg-white rounded-3xl border border-pink-50 shadow-pink-soft overflow-hidden"
+        className="bg-white rounded-3xl border border-primary-bg-soft shadow-primary-soft overflow-hidden"
       >
         <div className="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h2 className="text-lg font-bold text-gray-800">Performa Produk 📊</h2>
@@ -226,20 +269,21 @@ export default function AdminDashboardPage() {
               <tr className="bg-gray-50/50">
                 <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Produk</th>
                 <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Kategori</th>
+                <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Sisa Stok</th>
                 <th 
-                  className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right cursor-pointer hover:text-pink-500 transition-colors select-none"
+                  className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right cursor-pointer hover:text-primary transition-colors select-none"
                   onClick={() => handleSort("views")}
                 >
                   Total Views <SortIcon field="views" />
                 </th>
                 <th 
-                  className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right cursor-pointer hover:text-pink-500 transition-colors select-none"
+                  className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right cursor-pointer hover:text-primary transition-colors select-none"
                   onClick={() => handleSort("clicks")}
                 >
                   Total Order Klik <SortIcon field="clicks" />
                 </th>
                 <th 
-                  className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right cursor-pointer hover:text-pink-500 transition-colors select-none"
+                  className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right cursor-pointer hover:text-primary transition-colors select-none"
                   onClick={() => handleSort("conversion")}
                 >
                   Konversi* <SortIcon field="conversion" />
@@ -249,15 +293,18 @@ export default function AdminDashboardPage() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredProducts.map((p) => (
-                <tr key={p.id} className={`hover:bg-pink-50/30 transition-colors ${p.status === 'habis' ? 'opacity-50 bg-gray-50' : ''}`}>
+                <tr key={p.id} className={`hover:bg-primary-bg-soft/30 transition-colors ${p.status === 'habis' ? 'opacity-50 bg-gray-50' : ''}`}>
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <div 
-                        className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0"
-                        style={{ background: `linear-gradient(135deg, ${p.gradient_from || '#f472b6'} 0%, ${p.gradient_to || '#ec4899'} 100%)` }}
-                      >
-                        {p.emoji || '✨'}
-                      </div>
+                      {p.image_url ? (
+                        <div className="w-10 h-10 rounded-xl shrink-0 shadow-sm overflow-hidden relative bg-gray-50 border border-gray-100">
+                          <Image src={p.image_url} alt={p.name} fill className="object-cover" sizes="40px" />
+                        </div>
+                      ) : (
+                        <div className="w-10 h-10 rounded-xl shrink-0 shadow-sm flex items-center justify-center bg-gray-100 border border-gray-200 text-gray-400">
+                          <ImageIcon size={16} />
+                        </div>
+                      )}
                       <div className="flex flex-col min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="text-sm font-bold text-gray-800 truncate">{p.name}</span>
@@ -273,7 +320,16 @@ export default function AdminDashboardPage() {
                     </div>
                   </td>
                   <td className="px-5 py-4">
-                    <span className="text-sm text-gray-600 bg-pink-50 px-2 py-0.5 rounded-full">{p.categoryName}</span>
+                    <span className="text-sm text-gray-600 bg-primary-bg-soft px-2 py-0.5 rounded-full">{p.categoryName}</span>
+                  </td>
+                  <td className="px-5 py-4 text-sm font-semibold text-right">
+                    <span className={
+                      p.stockDisplay === 'Habis' || p.stockDisplay === '0 Item' 
+                        ? 'text-red-500 font-bold' 
+                        : 'text-gray-700'
+                    }>
+                      {paymentMode === 'manual' ? `Manual (${p.stockDisplay})` : p.stockDisplay}
+                    </span>
                   </td>
                   <td className="px-5 py-4 text-sm font-semibold text-gray-700 text-right">{p.views.toLocaleString()}</td>
                   <td className="px-5 py-4 text-sm font-semibold text-gray-700 text-right">{p.clicks.toLocaleString()}</td>
@@ -295,7 +351,7 @@ export default function AdminDashboardPage() {
                         checked={p.isBestSeller}
                         onChange={() => handleToggleBestSeller(p.id, p.isBestSeller)}
                       />
-                      <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-pink-400"></div>
+                      <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                     </label>
                   </td>
                 </tr>

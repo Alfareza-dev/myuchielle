@@ -2,130 +2,92 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Lock, Mail, Sparkles, ArrowLeft } from "lucide-react";
-import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { Mail, Lock, Shield, Eye, EyeOff } from "lucide-react";
+import { toast } from "sonner";
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const router = useRouter();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsLoading(true);
     setErrorMsg("");
-    
-    const supabase = createClient();
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
+    setIsLoading(true);
 
-    if (error) {
-      setIsLoading(false);
-      setErrorMsg(error.message);
-    } else {
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        setIsLoading(false);
+        setErrorMsg(data.error || "Login gagal.");
+        return;
+      }
+
+      // Check if user is admin
+      if (data.user?.role !== "admin") {
+        setIsLoading(false);
+        setErrorMsg("Akses ditolak. Akun ini bukan admin.");
+        // Logout since we set a cookie for non-admin
+        await fetch("/api/auth/logout", { method: "POST" });
+        return;
+      }
+
+      toast.success("Login admin berhasil! 🛡️");
       router.push("/admin/dashboard");
-      router.refresh(); // Refresh to update server components state
+      router.refresh();
+    } catch {
+      setIsLoading(false);
+      setErrorMsg("Terjadi kesalahan sistem.");
     }
   };
 
+  const inputCls = "w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary,#F472B6)]/50 focus:border-[var(--theme-primary,#F472B6)] transition-all text-gray-700";
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FDF8FA] p-4">
-      {/* Background Ornaments */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] rounded-full bg-pink-200/40 blur-3xl" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-pink-300/30 blur-3xl" />
+    <div className="min-h-screen flex items-center justify-center bg-[var(--theme-bg-soft,#FDF2F8)] p-4 relative overflow-hidden">
+      <div className="absolute inset-0 pointer-events-none">
+        <div className="absolute top-[-15%] left-[-10%] w-[45%] h-[45%] rounded-full bg-[var(--theme-primary,#F472B6)] opacity-10 blur-[80px]" />
+        <div className="absolute bottom-[-15%] right-[-10%] w-[50%] h-[50%] rounded-full bg-[var(--theme-primary,#F472B6)] opacity-8 blur-[100px]" />
       </div>
-
-      <div className="w-full max-w-md relative z-10 flex flex-col gap-4">
-        {/* Back to Store Button */}
-        <Link
-          href="/"
-          className="inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-pink-500 transition-colors w-fit group"
-        >
-          <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-          Kembali ke Toko
-        </Link>
-
-        <div className="bg-white rounded-[32px] p-8 shadow-[0_8px_40px_rgba(244,114,182,0.15)] border border-pink-50">
-          {/* Header */}
+      <div className="w-full max-w-md relative z-10">
+        <div className="bg-white/90 backdrop-blur-xl rounded-[32px] p-8 shadow-[0_8px_40px_color-mix(in_srgb,var(--theme-primary,#F472B6)_15%,transparent)] border border-[var(--theme-primary,#F472B6)]/10">
           <div className="flex flex-col items-center mb-8">
-            <div className="w-16 h-16 bg-pink-100 text-pink-500 rounded-full flex items-center justify-center mb-4">
-              <Sparkles size={32} />
+            <div className="w-16 h-16 bg-[var(--theme-bg-soft,#FDF2F8)] text-[var(--theme-primary,#F472B6)] rounded-full flex items-center justify-center mb-4 shadow-[0_4px_20px_color-mix(in_srgb,var(--theme-primary,#F472B6)_20%,transparent)]">
+              <Shield size={32} />
             </div>
-            <h1 className="text-2xl font-extrabold text-gray-800 tracking-tight">
-              Myuchielle Admin
-            </h1>
-            <p className="text-sm text-gray-500 mt-1">
-              Masuk untuk mengelola katalog produk
-            </p>
+            <h1 className="text-2xl font-extrabold text-gray-800 tracking-tight">Admin Panel 🛡️</h1>
+            <p className="text-sm text-gray-500 mt-1">Masuk ke dashboard admin</p>
           </div>
-
-          {/* Form */}
           <form onSubmit={handleLogin} className="flex flex-col gap-5">
-            {errorMsg && (
-              <div className="bg-red-50 text-red-500 text-sm p-3 rounded-xl border border-red-100 text-center">
-                {errorMsg === "Invalid login credentials" ? "Email atau password salah" : errorMsg}
-              </div>
-            )}
+            {errorMsg && <div className="bg-red-50 text-red-500 text-sm p-3 rounded-xl border border-red-100 text-center animate-fade-in">{errorMsg}</div>}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Email
-              </label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Email Admin</label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400">
-                  <Mail size={18} />
-                </div>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="admin@myuchielle.com"
-                  className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-700"
-                />
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400"><Mail size={18}/></div>
+                <input type="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin@email.com" className={inputCls}/>
               </div>
             </div>
-
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
-                Password
-              </label>
+              <label className="block text-sm font-semibold text-gray-700 mb-2">Password</label>
               <div className="relative">
-                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400">
-                  <Lock size={18} />
-                </div>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full pl-11 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-700"
-                />
+                <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-gray-400"><Lock size={18}/></div>
+                <input type={showPassword?"text":"password"} required value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password admin" className="w-full pl-11 pr-12 py-3 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-[var(--theme-primary,#F472B6)]/50 focus:border-[var(--theme-primary,#F472B6)] transition-all text-gray-700"/>
+                <button type="button" onClick={()=>setShowPassword(!showPassword)} className="absolute inset-y-0 right-0 pr-4 flex items-center text-gray-400 hover:text-gray-600 transition-colors">{showPassword?<EyeOff size={18}/>:<Eye size={18}/>}</button>
               </div>
             </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white font-bold py-3.5 rounded-2xl shadow-[0_4px_20px_rgba(244,114,182,0.3)] transition-all transform hover:-translate-y-0.5 mt-2 flex justify-center items-center h-[52px]"
-            >
-              {isLoading ? (
-                <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
-              ) : (
-                "Masuk Sekarang 💕"
-              )}
+            <button type="submit" disabled={!email||!password||isLoading} className="w-full bg-gradient-to-r from-[var(--theme-primary,#F472B6)] to-[var(--theme-hover,#DB2777)] hover:opacity-90 disabled:opacity-70 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl shadow-[0_4px_20px_color-mix(in_srgb,var(--theme-primary,#F472B6)_30%,transparent)] transition-all transform hover:-translate-y-0.5 disabled:hover:translate-y-0 flex justify-center items-center h-[52px]">
+              {isLoading?(<><div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin mr-2"/>Masuk...</>):"Masuk Admin 🔐"}
             </button>
           </form>
-
-          <p className="text-center text-xs text-gray-400 mt-8">
-            © {new Date().getFullYear()} Myuchielle Digital. All rights reserved.
-          </p>
         </div>
       </div>
     </div>

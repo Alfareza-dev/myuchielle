@@ -10,7 +10,7 @@ interface Banner {
   is_active: boolean;
 }
 
-export function BannerCarousel({ banners }: { banners: Banner[] }) {
+export function BannerCarousel({ banners, storeName, brandEmoji = "✨" }: { banners: Banner[], storeName?: string, brandEmoji?: string }) {
   const [currentIndex, setCurrentIndex] = useState(0);
 
   useEffect(() => {
@@ -24,17 +24,19 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
   if (banners.length === 0) {
     // Placeholder gradient when no banners
     return (
-      <div className="px-4 mb-8">
-        <div className="relative w-full aspect-[21/9] sm:aspect-[3/1] rounded-3xl overflow-hidden shadow-pink-soft bg-gradient-to-r from-pink-300 via-pink-400 to-pink-500 flex items-center justify-center">
-          <span className="text-white/70 text-lg font-bold">✨ Myuchielle ✨</span>
+      <div className="px-4 mb-8 animate-fade-in">
+        <div className="relative w-full aspect-[21/9] sm:aspect-[3/1] rounded-3xl overflow-hidden shadow-primary-soft bg-gradient-to-r from-primary/60 via-primary/80 to-primary flex items-center justify-center text-center px-4">
+          <span className="text-white/80 text-xl sm:text-2xl font-extrabold tracking-widest drop-shadow-md">
+            {brandEmoji} {storeName || 'Katalog Digital'} {brandEmoji}
+          </span>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="px-4 mb-8">
-      <div className="relative w-full aspect-[21/9] sm:aspect-[3/1] rounded-3xl overflow-hidden shadow-pink-soft">
+    <div className="px-4 mb-8 animate-fade-in">
+      <div className="relative w-full aspect-[21/9] sm:aspect-[3/1] rounded-3xl overflow-hidden shadow-primary-soft">
         {banners.map((banner, index) => (
           <div
             key={banner.id}
@@ -53,7 +55,7 @@ export function BannerCarousel({ banners }: { banners: Banner[] }) {
                 priority={index === 0}
               />
             ) : (
-              <div className="absolute inset-0 bg-gradient-to-r from-pink-300 to-pink-500" />
+              <div className="absolute inset-0 bg-gradient-to-r from-primary/60 to-primary" />
             )}
 
             {/* Decorative blobs */}

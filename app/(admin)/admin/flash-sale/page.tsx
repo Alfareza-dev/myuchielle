@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Image from "next/image";
 import { Plus, Edit, Trash2, Calendar, Clock, Search, Zap, AlertTriangle, X, RotateCcw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -21,6 +22,7 @@ export default function AdminFlashSalePage() {
     is_active: true
   });
   const [isLoading, setIsLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState("");
   const supabase = createClient();
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export default function AdminFlashSalePage() {
     setIsLoading(true);
     const { data: fsData } = await supabase
       .from('flash_sales')
-      .select('*, product:products(*)')
+      .select('*, product:products(id, name, image_url, current_price, status, emoji, gradient_from, gradient_to)')
       .order('created_at', { ascending: false });
     const { data: pData } = await supabase.from('products').select('*');
     
@@ -146,6 +148,11 @@ export default function AdminFlashSalePage() {
     if (!validateForm()) return;
 
     if (editingFs) {
+      // Deactivate other active flash sales for this product to prevent duplicates
+      if (formData.is_active) {
+         await supabase.from('flash_sales').update({ is_active: false }).eq('product_id', parseInt(formData.product_id)).neq('id', editingFs.id);
+      }
+
       // UPDATE existing flash sale
       const { data, error } = await supabase
         .from('flash_sales')
@@ -157,17 +164,28 @@ export default function AdminFlashSalePage() {
           is_active: formData.is_active,
         })
         .eq('id', editingFs.id)
-        .select('*, product:products(*)')
+        .select('*, product:products(id, name, image_url, current_price, status, emoji, gradient_from, gradient_to)')
         .single();
 
       if (!error && data) {
-        setFlashSales(flashSales.map(fs => fs.id === editingFs.id ? data : fs));
+        // Update local state to deactivate others for the same product
+        const updatedList = flashSales.map(fs => 
+          fs.product_id === parseInt(formData.product_id) && fs.id !== editingFs.id && formData.is_active 
+            ? { ...fs, is_active: false } 
+            : fs
+        );
+        setFlashSales(updatedList.map(fs => fs.id === editingFs.id ? data : fs));
         resetForm();
         toast.success("Flash sale berhasil diperbarui! ✏️");
       } else {
         toast.error("Gagal memperbarui flash sale: " + error?.message);
       }
     } else {
+      // Deactivate any existing active flash sales for this product to prevent duplicates
+      if (formData.is_active) {
+         await supabase.from('flash_sales').update({ is_active: false }).eq('product_id', parseInt(formData.product_id));
+      }
+
       // INSERT new flash sale
       const { data, error } = await supabase
         .from('flash_sales')
@@ -178,11 +196,17 @@ export default function AdminFlashSalePage() {
           end_at: new Date(formData.end_at).toISOString(),
           is_active: formData.is_active
         }])
-        .select('*, product:products(*)')
+        .select('*, product:products(id, name, image_url, current_price, status, emoji, gradient_from, gradient_to)')
         .single();
 
       if (!error && data) {
-        setFlashSales([data, ...flashSales]);
+        // Update local state to deactivate old ones
+        const updatedList = flashSales.map(fs => 
+          fs.product_id === parseInt(formData.product_id) && formData.is_active 
+            ? { ...fs, is_active: false } 
+            : fs
+        );
+        setFlashSales([data, ...updatedList]);
         resetForm();
         toast.success("Flash sale baru berhasil dibuat! ⚡");
       } else {
@@ -210,7 +234,7 @@ export default function AdminFlashSalePage() {
               setFormData({ product_id: "", sale_price: "", start_at: "", end_at: "", is_active: true });
             }
           }}
-          className="flex items-center justify-center gap-2 bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-[0_4px_14px_rgba(244,114,182,0.3)] transition-all shrink-0"
+          className="flex items-center justify-center gap-2 bg-gradient-to-r from-primary to-primary-hover hover:opacity-90 text-white px-5 py-2.5 rounded-xl font-bold shadow-primary-soft transition-all shrink-0"
         >
           <Plus size={18} />
           {isAdding ? "Batal" : "Tambah Promo Baru"}
@@ -225,7 +249,7 @@ export default function AdminFlashSalePage() {
             exit={{ opacity: 0, height: 0 }}
             className="overflow-hidden"
           >
-            <div className="bg-white p-6 rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)] mb-6">
+            <div className="bg-white p-6 rounded-[24px] border border-primary-bg-soft shadow-primary-soft mb-6">
               <h2 className="text-lg font-bold text-gray-800 mb-4">
                 {editingFs ? "✏️ Edit Flash Sale" : "Buat Flash Sale Baru"}
               </h2>
@@ -236,7 +260,7 @@ export default function AdminFlashSalePage() {
                     required
                     value={formData.product_id}
                     onChange={(e) => setFormData({...formData, product_id: e.target.value})}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   >
                     <option value="">Pilih Produk</option>
                     {products.map(p => (
@@ -251,7 +275,7 @@ export default function AdminFlashSalePage() {
                     required
                     value={formData.sale_price}
                     onChange={(e) => setFormData({...formData, sale_price: e.target.value})}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <div className="md:col-span-1">
@@ -261,7 +285,7 @@ export default function AdminFlashSalePage() {
                     required
                     value={formData.start_at}
                     onChange={(e) => setFormData({...formData, start_at: e.target.value})}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <div className="md:col-span-1">
@@ -271,11 +295,11 @@ export default function AdminFlashSalePage() {
                     required
                     value={formData.end_at}
                     onChange={(e) => setFormData({...formData, end_at: e.target.value})}
-                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400"
+                    className="w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                   />
                 </div>
                 <div className="md:col-span-1">
-                  <button type="submit" className="w-full bg-pink-500 hover:bg-pink-600 text-white font-bold py-2.5 px-4 rounded-xl transition-colors">
+                  <button type="submit" className="w-full bg-primary hover:bg-primary-hover text-white font-bold py-2.5 px-4 rounded-xl transition-colors">
                     {editingFs ? "Update" : "Simpan"}
                   </button>
                 </div>
@@ -289,7 +313,7 @@ export default function AdminFlashSalePage() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)] overflow-hidden flex flex-col"
+        className="bg-white rounded-[24px] border border-primary-bg-soft shadow-primary-soft overflow-hidden flex flex-col"
       >
         {/* Toolbar */}
         <div className="p-5 border-b border-gray-100 flex flex-col sm:flex-row gap-4 justify-between items-center bg-gray-50/30">
@@ -300,7 +324,9 @@ export default function AdminFlashSalePage() {
             <input
               type="text"
               placeholder="Cari promo flash sale..."
-              className="w-full pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-pink-300 focus:ring-2 focus:ring-pink-100 transition-all text-gray-700"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="w-full pl-9 pr-4 py-2.5 bg-white border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-primary/50 focus:ring-2 focus:ring-primary/10 transition-all text-gray-700"
             />
           </div>
         </div>
@@ -318,28 +344,82 @@ export default function AdminFlashSalePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {flashSales.map((fs) => {
-                const isExpired = new Date(fs.end_at) < new Date();
-                return (
-                <tr key={fs.id} className={`transition-colors group ${isExpired ? 'opacity-50 bg-gray-50/50' : 'hover:bg-pink-50/30'}`}>
-                  <td className="px-5 py-4">
-                    <div className="flex items-center gap-3">
-                      <div 
-                        className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 shadow-sm"
-                        style={{ background: `linear-gradient(135deg, ${fs.product?.gradient_from || '#f472b6'} 0%, ${fs.product?.gradient_to || '#ec4899'} 100%)` }}
-                      >
-                        {fs.product?.emoji || '✨'}
+              {(() => {
+                const filteredFlashSales = flashSales.filter(fs => 
+                  fs.product?.name?.toLowerCase().includes(searchQuery.toLowerCase())
+                );
+
+                if (filteredFlashSales.length === 0 && searchQuery) {
+                  return (
+                    <tr>
+                      <td colSpan={5}>
+                        <EmptyState
+                          emoji="🔍"
+                          title="Promo tidak ditemukan..."
+                          description={`Tidak ada produk dengan nama "${searchQuery}" di daftar flash sale.`}
+                        />
+                      </td>
+                    </tr>
+                  );
+                }
+
+                if (filteredFlashSales.length === 0 && !isLoading) {
+                  return (
+                    <tr>
+                      <td colSpan={5}>
+                        <EmptyState
+                          emoji="⚡"
+                          title="Belum ada Flash Sale aktif nih..."
+                          description="Buat promo diskon kilat untuk meningkatkan penjualan! 💕"
+                        />
+                      </td>
+                    </tr>
+                  );
+                }
+
+                return filteredFlashSales.map((fs, index) => {
+                  const isExpired = new Date(fs.end_at) < new Date();
+                  const rawImageUrl = fs.product?.image_url;
+                  const imageUrl = rawImageUrl?.startsWith('http') 
+                    ? rawImageUrl 
+                    : rawImageUrl 
+                      ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/product-images/${rawImageUrl}`
+                      : null;
+
+                  return (
+                  <tr key={fs.id} className={`transition-colors group ${isExpired ? 'opacity-50 bg-gray-50/50' : 'hover:bg-primary-bg-soft/30'}`}>
+                    <td className="px-5 py-4">
+                      <div className="flex items-center gap-3">
+                        {imageUrl ? (
+                          <div className="relative w-10 h-10 rounded-xl overflow-hidden shrink-0 shadow-sm border border-gray-100">
+                            <Image 
+                              src={imageUrl} 
+                              alt={fs.product?.name || 'Product'} 
+                              fill 
+                              className="object-cover"
+                              sizes="40px"
+                              loading={index === 0 ? "eager" : "lazy"}
+                              priority={index === 0}
+                            />
+                          </div>
+                        ) : (
+                          <div 
+                            className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 shadow-sm"
+                            style={{ background: `linear-gradient(135deg, ${fs.product?.gradient_from || '#f472b6'} 0%, ${fs.product?.gradient_to || '#ec4899'} 100%)` }}
+                          >
+                            {fs.product?.emoji || '✨'}
+                          </div>
+                        )}
+                        <div className="flex flex-col min-w-0">
+                          <span className="text-sm font-bold text-gray-800 truncate leading-tight mb-0.5">{fs.product?.name}</span>
+                          <span className="text-xs text-gray-400 line-through">Rp {(fs.product?.current_price || 0).toLocaleString()}</span>
+                        </div>
                       </div>
-                      <div className="flex flex-col min-w-0">
-                        <span className="text-sm font-bold text-gray-800 truncate leading-tight mb-0.5">{fs.product?.name}</span>
-                        <span className="text-xs text-gray-400 line-through">Rp {(fs.product?.current_price || 0).toLocaleString()}</span>
-                      </div>
-                    </div>
-                  </td>
+                    </td>
                   <td className="px-5 py-4">
                     <div className="flex flex-col">
-                      <span className="text-sm font-extrabold text-pink-500">Rp {(fs.sale_price || 0).toLocaleString()}</span>
-                      <span className="text-xs font-medium text-pink-400 bg-pink-50 w-max px-2 py-0.5 rounded-md mt-1">
+                      <span className="text-sm font-extrabold text-primary">Rp {(fs.sale_price || 0).toLocaleString()}</span>
+                      <span className="text-xs font-medium text-primary bg-primary-bg-soft w-max px-2 py-0.5 rounded-md mt-1">
                         Hemat Rp {((fs.product?.current_price || 0) - fs.sale_price).toLocaleString()}
                       </span>
                     </div>
@@ -370,7 +450,7 @@ export default function AdminFlashSalePage() {
                           checked={fs.is_active} 
                           onChange={() => toggleFlashSaleStatus(fs.id, fs.is_active)} 
                         />
-                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-pink-400"></div>
+                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-primary"></div>
                       </label>
                     )}
                   </td>
@@ -413,20 +493,9 @@ export default function AdminFlashSalePage() {
                   </td>
                 </tr>
                 );
-              })}
-              
-              {flashSales.length === 0 && (
-                <tr>
-                  <td colSpan={5}>
-                    <EmptyState
-                      emoji="⚡"
-                      title="Belum ada Flash Sale aktif nih..."
-                      description="Buat promo diskon kilat untuk meningkatkan penjualan! 💕"
-                    />
-                  </td>
-                </tr>
-              )}
-            </tbody>
+              });
+            })()}
+          </tbody>
           </table>
         </div>
       </motion.div>

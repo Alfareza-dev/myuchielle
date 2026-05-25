@@ -5,18 +5,13 @@ import { EmptyState } from "@/components/admin/EmptyState";
 
 interface ProductGridProps {
   products: any[];
-  activeCategory?: string;
 }
 
-export function ProductGrid({ products, activeCategory = "all" }: ProductGridProps) {
-  const filtered = activeCategory === "all"
-    ? products
-    : products.filter(p => p.category_id === activeCategory);
-
+export function ProductGrid({ products }: ProductGridProps) {
   return (
-    <div id="produk" className="px-4 mb-12">
+    <div id="produk" className="px-4 mb-12 animate-fade-in">
       <h3 className="text-xl font-bold text-gray-800 mb-4">Produk Pilihan</h3>
-      {filtered.length === 0 ? (
+      {products.length === 0 ? (
         <EmptyState
           emoji="🛍️"
           title="Wah, belum ada produk nih..."
@@ -24,8 +19,14 @@ export function ProductGrid({ products, activeCategory = "all" }: ProductGridPro
         />
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-          {filtered.map((product) => (
-            <ProductCard key={product.id} product={product} />
+          {products.map((product, i) => (
+            <div
+              key={product.id}
+              className="animate-fade-in"
+              style={{ animationDelay: `${i * 60}ms` } as React.CSSProperties}
+            >
+              <ProductCard product={product} />
+            </div>
           ))}
         </div>
       )}

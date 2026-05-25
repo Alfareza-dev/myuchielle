@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { Plus, Search, Edit, Trash2, AlertTriangle, X, Image as ImageIcon, Package } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { Plus, Search, Edit, Trash2, AlertTriangle, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -13,6 +14,8 @@ export default function AdminProductsPage() {
   const [products, setProducts] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [confirmDeleteId, setConfirmDeleteId] = useState<number | null>(null);
+  const [stockMap, setStockMap] = useState<Record<string, number>>({});
+  const [paymentMode, setPaymentMode] = useState<"manual" | "gateway">("manual");
   const supabase = createClient();
 
   useEffect(() => {
@@ -21,12 +24,29 @@ export default function AdminProductsPage() {
 
   const fetchProducts = async () => {
     setIsLoading(true);
-    const { data, error } = await supabase
-      .from('products')
-      .select('*, category:categories(name)')
-      .order('created_at', { ascending: false });
+    const [
+      { data: configData },
+      { data, error }
+    ] = await Promise.all([
+      supabase.from('store_configs').select('payment_mode').eq('id', 1).single(),
+      supabase.from('products').select('*, category:categories(name)').order('created_at', { ascending: false })
+    ]);
     
-    if (data) setProducts(data);
+    if (configData) {
+      setPaymentMode(configData.payment_mode || "manual");
+    }
+    if (data) {
+      setProducts(data);
+      // Fetch stock counts for all products
+      const ids = data.map((p: any) => p.id).join(',');
+      if (ids) {
+        try {
+          const res = await fetch(`/api/inventory-stock?product_ids=${ids}`);
+          const counts = await res.json();
+          setStockMap(counts);
+        } catch { /* stock fetch is best-effort */ }
+      }
+    }
     setIsLoading(false);
   };
 
@@ -73,7 +93,7 @@ export default function AdminProductsPage() {
         
         <Link 
           href="/admin/products/new"
-          className="flex items-center justify-center gap-2 bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white px-5 py-2.5 rounded-xl font-bold shadow-[0_4px_14px_rgba(244,114,182,0.3)] transition-all shrink-0"
+          className="flex items-center justify-center gap-2 bg-gradient-to-r from-primary to-primary-hover hover:opacity-90 text-white px-5 py-2.5 rounded-xl font-bold shadow-primary-soft transition-all shrink-0"
         >
           <Plus size={18} />
           Tambah Produk
@@ -84,7 +104,7 @@ export default function AdminProductsPage() {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)] overflow-hidden flex flex-col"
+        className="bg-white rounded-[24px] border border-primary-bg-soft shadow-primary-soft overflow-hidden flex flex-col"
       >
         {/* Toolbar */}
         <div className="p-5 border-b border-gray-100 flex flex-col sm:flex-row gap-4 justify-between items-center bg-gray-50/30">
@@ -104,7 +124,7 @@ export default function AdminProductsPage() {
           
           <div className="flex items-center gap-2 w-full sm:w-auto text-sm text-gray-500 font-medium">
             <span>Total:</span>
-            <span className="bg-pink-100 text-pink-600 px-2 py-0.5 rounded-lg">{filteredProducts.length}</span>
+            <span className="bg-primary-bg-soft text-primary-hover px-2 py-0.5 rounded-lg">{filteredProducts.length}</span>
           </div>
         </div>
 
@@ -116,22 +136,25 @@ export default function AdminProductsPage() {
                 <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Produk</th>
                 <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Kategori</th>
                 <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider">Harga</th>
-                <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Performa</th>
+                <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center">Stok</th>
                 <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-center">Status</th>
                 <th className="px-5 py-3 text-xs font-semibold text-gray-500 uppercase tracking-wider text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredProducts.map((p) => (
-                <tr key={p.id} className="hover:bg-pink-50/30 transition-colors group">
+                <tr key={p.id} className="hover:bg-primary-bg-soft/30 transition-colors group">
                   <td className="px-5 py-4">
                     <div className="flex items-center gap-3">
-                      <div 
-                        className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl shrink-0 shadow-sm"
-                        style={{ background: `linear-gradient(135deg, ${p.gradient_from} 0%, ${p.gradient_to} 100%)` }}
-                      >
-                        {p.emoji}
-                      </div>
+                      {p.image_url ? (
+                        <div className="w-12 h-12 rounded-2xl shrink-0 shadow-sm overflow-hidden relative bg-gray-50 border border-gray-100">
+                          <Image src={p.image_url} alt={p.name} fill className="object-cover" sizes="48px" />
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 rounded-2xl shrink-0 shadow-sm flex items-center justify-center bg-gray-100 border border-gray-200 text-gray-400">
+                          <ImageIcon size={20} />
+                        </div>
+                      )}
                       <div className="flex flex-col min-w-0">
                         <span className="text-sm font-bold text-gray-800 truncate leading-tight mb-1">{p.name}</span>
                         <span className="text-xs text-gray-500 truncate">/{p.slug}</span>
@@ -145,17 +168,27 @@ export default function AdminProductsPage() {
                   </td>
                   <td className="px-5 py-4">
                     <div className="flex flex-col">
-                      <span className="text-sm font-bold text-pink-500">Rp {(p.current_price || 0).toLocaleString()}</span>
+                      <span className="text-sm font-bold text-primary">Rp {(p.current_price || 0).toLocaleString()}</span>
                       {p.normal_price > p.current_price && (
                         <span className="text-xs text-gray-400 line-through">Rp {(p.normal_price || 0).toLocaleString()}</span>
                       )}
                     </div>
                   </td>
-                  <td className="px-5 py-4">
-                    <div className="flex flex-col items-end gap-1">
-                      <span className="text-sm font-semibold text-gray-700">{p.views?.toLocaleString() || 0} <span className="text-xs text-gray-400 font-normal">views</span></span>
-                      <span className="text-sm font-semibold text-gray-700">{p.clicks?.toLocaleString() || 0} <span className="text-xs text-gray-400 font-normal">clicks</span></span>
-                    </div>
+                  <td className="px-5 py-4 text-center">
+                    {paymentMode === 'manual' ? (
+                      <span className={`inline-flex px-3 py-1 rounded-full text-xs font-bold ${
+                        p.status === 'habis' ? 'bg-red-50 text-red-600' : 'bg-green-50 text-green-600'
+                      }`}>
+                        Manual ({p.status === 'habis' ? 'Habis' : 'Ready'})
+                      </span>
+                    ) : (
+                      <Link href={`/admin/products/${p.id}/inventory`} className="inline-flex flex-col items-center gap-1 group/stk">
+                        <span className={`text-lg font-extrabold ${(stockMap[p.id] ?? 0) === 0 ? 'text-red-500' : 'text-green-600'}`}>
+                          {stockMap[p.id] ?? 0}
+                        </span>
+                        <span className="text-[10px] text-gray-400 group-hover/stk:text-primary font-medium flex items-center gap-0.5"><Package size={10} /> Kelola</span>
+                      </Link>
+                    )}
                   </td>
                   <td className="px-5 py-4 text-center">
                     {p.status === 'habis' ? (
@@ -177,6 +210,13 @@ export default function AdminProductsPage() {
                   </td>
                   <td className="px-5 py-4 text-right">
                     <div className="flex items-center justify-end gap-2">
+                      <Link 
+                        href={`/admin/products/${p.id}/inventory`}
+                        className="p-2 text-gray-400 hover:text-green-500 hover:bg-green-50 rounded-xl transition-colors"
+                        title="Kelola Stok"
+                      >
+                        <Package size={16} />
+                      </Link>
                       <Link 
                         href={`/admin/products/${p.id}/edit`}
                         className="p-2 text-gray-400 hover:text-blue-500 hover:bg-blue-50 rounded-xl transition-colors"

@@ -17,6 +17,7 @@ export default function AdminEditProductPage({
   const [productId, setProductId] = useState<number | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoadingData, setIsLoadingData] = useState(true);
+  const [paymentMode, setPaymentMode] = useState<"manual" | "gateway">("manual");
 
   const [formData, setFormData] = useState({
     name: "",
@@ -53,12 +54,14 @@ export default function AdminEditProductPage({
 
     const fetchData = async () => {
       setIsLoadingData(true);
-      const [{ data: catData }, { data: product, error }] = await Promise.all([
+      const [{ data: catData }, { data: configData }, { data: product, error }] = await Promise.all([
         supabase.from("categories").select("id, name"),
+        supabase.from("store_configs").select("payment_mode").eq("id", 1).single(),
         supabase.from("products").select("*").eq("id", productId).single(),
       ]);
 
       if (catData) setCategories(catData);
+      if (configData) setPaymentMode(configData.payment_mode || "manual");
 
       if (error) {
         console.error("[EditProduct] Fetch error:", error);
@@ -209,7 +212,11 @@ export default function AdminEditProductPage({
 
       if (error) {
         console.error("[EditProduct] Update error:", error);
-        toast.error(`Gagal menyimpan perubahan: ${error.message}`);
+        if (error.code === '23505') {
+          toast.error("Gagal: Slug URL sudah digunakan. Silakan gunakan slug yang berbeda.");
+        } else {
+          toast.error(`Gagal menyimpan perubahan: ${error.message}`);
+        }
       } else {
         toast.success("Perubahan produk berhasil disimpan! 💕");
         router.push("/admin/products");
@@ -225,7 +232,7 @@ export default function AdminEditProductPage({
   if (isLoadingData) {
     return (
       <div className="flex items-center justify-center min-h-[60vh]">
-        <div className="w-10 h-10 rounded-full border-4 border-pink-200 border-t-pink-400 animate-spin" />
+        <div className="w-10 h-10 rounded-full border-4 border-primary/20 border-t-pink-400 animate-spin" />
       </div>
     );
   }
@@ -238,7 +245,7 @@ export default function AdminEditProductPage({
           <button
             type="button"
             onClick={() => router.back()}
-            className="w-10 h-10 flex items-center justify-center bg-white border border-gray-200 rounded-xl text-gray-500 hover:text-pink-500 hover:border-pink-200 hover:bg-pink-50 transition-all shadow-sm"
+            className="w-10 h-10 flex items-center justify-center bg-white border border-gray-200 rounded-xl text-gray-500 hover:text-primary hover:border-primary/20 hover:bg-primary-bg-soft transition-all shadow-sm"
           >
             <ArrowLeft size={18} />
           </button>
@@ -255,7 +262,7 @@ export default function AdminEditProductPage({
         <button
           onClick={handleSave}
           disabled={isSaving}
-          className="hidden sm:flex items-center gap-2 bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white px-6 py-2.5 rounded-xl font-bold shadow-[0_4px_14px_rgba(244,114,182,0.3)] transition-all disabled:opacity-60 disabled:cursor-not-allowed"
+          className="hidden sm:flex items-center gap-2 bg-gradient-to-r from-primary to-primary-hover hover:opacity-90 text-white px-6 py-2.5 rounded-xl font-bold shadow-primary-soft transition-all disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isSaving ? (
             <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -272,9 +279,9 @@ export default function AdminEditProductPage({
         {/* Kolom Utama (Kiri) */}
         <div className="lg:col-span-2 flex flex-col gap-6">
           {/* Informasi Dasar */}
-          <div className="bg-white p-6 rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)]">
+          <div className="bg-white p-6 rounded-[24px] border border-primary-bg-soft shadow-primary-soft">
             <h2 className="text-lg font-bold text-gray-800 mb-5 flex items-center gap-2">
-              <Sparkles size={20} className="text-pink-400" />
+              <Sparkles size={20} className="text-primary" />
               Informasi Dasar
             </h2>
 
@@ -290,7 +297,7 @@ export default function AdminEditProductPage({
                   value={formData.name}
                   onChange={handleInputChange}
                   placeholder="Contoh: Netflix Premium 1 Bulan"
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800"
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800"
                 />
               </div>
 
@@ -310,7 +317,7 @@ export default function AdminEditProductPage({
                     placeholder="netflix-premium-1-bulan"
                     pattern="[a-z0-9-]+"
                     title="Hanya huruf kecil, angka, dan tanda hubung (-)"
-                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-r-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800"
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-r-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800"
                   />
                 </div>
                 <p className="mt-1 text-xs text-gray-400">
@@ -328,14 +335,14 @@ export default function AdminEditProductPage({
                   onChange={handleInputChange}
                   rows={5}
                   placeholder="Jelaskan detail fitur produk Anda di sini..."
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800 resize-none"
+                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800 resize-none"
                 />
               </div>
             </div>
           </div>
 
           {/* Pricing */}
-          <div className="bg-white p-6 rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)]">
+          <div className="bg-white p-6 rounded-[24px] border border-primary-bg-soft shadow-primary-soft">
             <h2 className="text-lg font-bold text-gray-800 mb-5">Harga</h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
@@ -352,7 +359,7 @@ export default function AdminEditProductPage({
                     value={formData.currentPrice}
                     onChange={handleInputChange}
                     placeholder="25000"
-                    className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800"
+                    className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800"
                   />
                 </div>
               </div>
@@ -370,7 +377,7 @@ export default function AdminEditProductPage({
                     value={formData.normalPrice}
                     onChange={handleInputChange}
                     placeholder="45000"
-                    className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800"
+                    className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800"
                   />
                 </div>
               </div>
@@ -378,7 +385,7 @@ export default function AdminEditProductPage({
           </div>
 
           {/* FAQ Editor */}
-          <div className="bg-white p-6 rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)]">
+          <div className="bg-white p-6 rounded-[24px] border border-primary-bg-soft shadow-primary-soft">
             <div className="flex items-center justify-between mb-5">
               <h2 className="text-lg font-bold text-gray-800">
                 Pertanyaan Umum (FAQ)
@@ -386,7 +393,7 @@ export default function AdminEditProductPage({
               <button
                 type="button"
                 onClick={addFaq}
-                className="flex items-center gap-1 text-sm font-bold text-pink-500 hover:text-pink-600 transition-colors bg-pink-50 px-3 py-1.5 rounded-lg"
+                className="flex items-center gap-1 text-sm font-bold text-primary hover:text-primary-hover transition-colors bg-primary-bg-soft px-3 py-1.5 rounded-lg"
               >
                 <Plus size={16} /> Tambah
               </button>
@@ -410,7 +417,7 @@ export default function AdminEditProductPage({
                           handleFaqChange(index, "question", e.target.value)
                         }
                         placeholder={`Pertanyaan ${index + 1}`}
-                        className="w-full bg-transparent border-b border-gray-200 pb-2 text-sm font-bold text-gray-800 focus:outline-none focus:border-pink-400"
+                        className="w-full bg-transparent border-b border-gray-200 pb-2 text-sm font-bold text-gray-800 focus:outline-none focus:border-primary"
                       />
                       <textarea
                         value={faq.answer}
@@ -440,7 +447,7 @@ export default function AdminEditProductPage({
         {/* Sidebar Kanan */}
         <div className="flex flex-col gap-6">
           {/* Gambar Produk */}
-          <div className="bg-white p-6 rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)]">
+          <div className="bg-white p-6 rounded-[24px] border border-primary-bg-soft shadow-primary-soft">
             <h2 className="text-lg font-bold text-gray-800 mb-4">
               Gambar Produk
             </h2>
@@ -454,7 +461,7 @@ export default function AdminEditProductPage({
           </div>
 
           {/* Pengaturan Status */}
-          <div className="bg-white p-6 rounded-[24px] border border-pink-50 shadow-[0_4px_24px_rgba(244,114,182,0.04)]">
+          <div className="bg-white p-6 rounded-[24px] border border-primary-bg-soft shadow-primary-soft">
             <h2 className="text-lg font-bold text-gray-800 mb-4">
               Pengaturan
             </h2>
@@ -470,7 +477,7 @@ export default function AdminEditProductPage({
                     name="category"
                     value={formData.category}
                     onChange={handleInputChange}
-                    className="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800 appearance-none"
+                    className="flex-1 px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800 appearance-none"
                   >
                     <option value="">Pilih Kategori</option>
                     {categories.map((cat) => (
@@ -482,7 +489,7 @@ export default function AdminEditProductPage({
                   <button
                     type="button"
                     onClick={() => setShowCategoryModal(true)}
-                    className="w-10 h-10 flex items-center justify-center bg-pink-50 text-pink-500 hover:bg-pink-100 hover:text-pink-600 rounded-xl transition-colors shrink-0 border border-pink-200"
+                    className="w-10 h-10 flex items-center justify-center bg-primary-bg-soft text-primary hover:bg-primary-bg-soft hover:text-primary-hover rounded-xl transition-colors shrink-0 border border-primary/20"
                     title="Tambah Kategori Baru"
                   >
                     <Plus size={18} />
@@ -491,21 +498,23 @@ export default function AdminEditProductPage({
               </div>
 
               {/* Stock Status */}
-              <div>
-                <label className="block text-sm font-semibold text-gray-700 mb-2">
-                  Status Stok
-                </label>
-                <select
-                  name="status"
-                  value={formData.status}
-                  onChange={handleInputChange}
-                  className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800 appearance-none"
-                >
-                  <option value="ready">✅ Ready</option>
-                  <option value="limited">⚠️ Terbatas</option>
-                  <option value="habis">❌ Habis</option>
-                </select>
-              </div>
+              {paymentMode === "manual" && (
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Status Stok
+                  </label>
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleInputChange}
+                    className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800 appearance-none"
+                  >
+                    <option value="ready">✅ Ready</option>
+                    <option value="limited">⚠️ Terbatas</option>
+                    <option value="habis">❌ Habis</option>
+                  </select>
+                </div>
+              )}
 
               <hr className="border-gray-100" />
 
@@ -545,7 +554,7 @@ export default function AdminEditProductPage({
                     onChange={handleInputChange}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-pink-500" />
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary" />
                 </label>
               </div>
 
@@ -564,7 +573,7 @@ export default function AdminEditProductPage({
                     onChange={handleInputChange}
                     className="sr-only peer"
                   />
-                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-pink-500" />
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary" />
                 </label>
               </div>
             </div>
@@ -577,7 +586,7 @@ export default function AdminEditProductPage({
         <button
           onClick={handleSave}
           disabled={isSaving}
-          className="w-full flex justify-center items-center gap-2 bg-gradient-to-r from-pink-400 to-pink-500 text-white px-6 py-3.5 rounded-xl font-bold shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
+          className="w-full flex justify-center items-center gap-2 bg-gradient-to-r from-primary to-primary-hover text-white px-6 py-3.5 rounded-xl font-bold shadow-lg disabled:opacity-60 disabled:cursor-not-allowed"
         >
           {isSaving ? (
             <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
@@ -612,12 +621,12 @@ export default function AdminEditProductPage({
               <div className="flex flex-col gap-4">
                 <div>
                   <label className="block text-sm font-semibold text-gray-700 mb-1.5">Nama Kategori</label>
-                  <input type="text" value={newCat.name} onChange={(e) => setNewCat({...newCat, name: e.target.value})} placeholder="Contoh: Voucher Game" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800" />
+                  <input type="text" value={newCat.name} onChange={(e) => setNewCat({...newCat, name: e.target.value})} placeholder="Contoh: Voucher Game" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800" />
                 </div>
                 <div className="grid grid-cols-1 gap-4">
                   <div>
                     <label className="block text-sm font-semibold text-gray-700 mb-1.5">Icon Emoji</label>
-                    <input type="text" value={newCat.emoji} onChange={(e) => setNewCat({...newCat, emoji: e.target.value})} placeholder="🎮" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-pink-400/50 focus:border-pink-400 transition-all text-gray-800 text-center" />
+                    <input type="text" value={newCat.emoji} onChange={(e) => setNewCat({...newCat, emoji: e.target.value})} placeholder="🎮" className="w-full px-4 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all text-gray-800 text-center" />
                   </div>
                 </div>
                 <button type="button" onClick={handleQuickAddCategory} disabled={isSavingCat} className="w-full bg-gray-900 hover:bg-gray-800 text-white py-3 rounded-xl font-bold transition-all flex items-center justify-center gap-2 disabled:opacity-60">

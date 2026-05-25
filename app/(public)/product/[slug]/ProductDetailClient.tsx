@@ -37,10 +37,21 @@ export function ProductDetailClient({
     whatsapp: "",
     telegram: "",
     instagram: "",
+    storeName: "",
   });
   const [flashSalePrice, setFlashSalePrice] = useState<number | null>(null);
+  const [inventoryStock, setInventoryStock] = useState<number | null>(null);
+  const [paymentMode, setPaymentMode] = useState<"manual" | "gateway">("manual");
+  const [userId, setUserId] = useState<string | null>(null);
 
   const supabase = createClient();
+
+  // Fetch auth session for userId
+  useEffect(() => {
+    fetch("/api/auth/me").then(r => r.json()).then(data => {
+      setUserId(data.user?.id || null);
+    }).catch(() => setUserId(null));
+  }, []);
 
   useEffect(() => {
     params.then(({ slug }) => setSlug(slug));
@@ -60,7 +71,7 @@ export function ProductDetailClient({
           .single(),
         supabase
           .from("store_configs")
-          .select("contact_whatsapp, contact_telegram, contact_instagram")
+          .select("name, contact_whatsapp, contact_telegram, contact_instagram, payment_mode")
           .eq("id", 1)
           .single(),
       ]);
@@ -71,7 +82,9 @@ export function ProductDetailClient({
           whatsapp: configData.contact_whatsapp || "",
           telegram: configData.contact_telegram || "",
           instagram: configData.contact_instagram || "",
+          storeName: configData.name || "",
         });
+        setPaymentMode(configData.payment_mode || "manual");
       }
 
       // Check for active flash sale for this product
@@ -88,6 +101,14 @@ export function ProductDetailClient({
         if (fsData) {
           setFlashSalePrice(fsData.sale_price);
         }
+
+        // Fetch real-time stock count from inventory
+        try {
+          const res = await fetch(`/api/inventory-stock?product_id=${productData.id}`);
+          const counts = await res.json();
+          const stock = counts[productData.id.toString()] ?? 0;
+          setInventoryStock(stock);
+        } catch { /* stock fetch is best-effort */ }
       }
 
       setIsLoading(false);
@@ -122,8 +143,8 @@ export function ProductDetailClient({
 
   if (isLoading || !product) {
     return (
-      <div className="w-full min-h-screen flex items-center justify-center bg-[#fff8f8]">
-        <div className="w-10 h-10 rounded-full border-4 border-pink-200 border-t-pink-400 animate-spin" />
+      <div className="w-full min-h-screen flex items-center justify-center bg-background">
+        <div className="w-10 h-10 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
       </div>
     );
   }
@@ -133,8 +154,13 @@ export function ProductDetailClient({
     limited: { text: "⚠️ Stok Terbatas", color: "bg-yellow-50 text-yellow-700 border-yellow-200" },
     habis: { text: "❌ Habis", color: "bg-red-50 text-red-600 border-red-200" },
   };
-  const status = statusLabel[product.status || "ready"];
-  const isOutOfStock = product.status === "habis";
+  // Auto-status based on payment mode
+  let effectiveStatus = product.status || "ready";
+  if (paymentMode === "gateway") {
+    effectiveStatus = (inventoryStock !== null && inventoryStock === 0) ? "habis" : "ready";
+  }
+  const status = statusLabel[effectiveStatus];
+  const isOutOfStock = effectiveStatus === "habis";
 
   // Flash sale price overrides current_price
   const displayPrice = flashSalePrice ?? product.current_price;
@@ -146,13 +172,13 @@ export function ProductDetailClient({
 
   return (
     <>
-      <div className="min-h-screen bg-[#fff8f8]">
+      <div className="min-h-screen bg-background">
         {/* STICKY HEADER */}
-        <div className="sticky top-0 z-30 bg-[#fff8f8]/95 backdrop-blur-sm border-b border-pink-100">
+        <div className="sticky top-0 z-30 bg-background/95 backdrop-blur-sm border-b border-primary-bg-soft">
           <div className="max-w-6xl mx-auto px-4 h-14 flex items-center gap-3">
             <button
               onClick={() => router.back()}
-              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-pink-100 transition-colors text-pink-500 shrink-0"
+              className="w-9 h-9 flex items-center justify-center rounded-full hover:bg-primary-bg-soft transition-colors text-primary shrink-0"
               aria-label="Kembali"
             >
               <ArrowLeft size={20} />
@@ -189,9 +215,9 @@ export function ProductDetailClient({
                 initial={{ scale: 0.97, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 0.35 }}
-                className="relative w-full aspect-square rounded-3xl overflow-hidden shadow-[0_8px_40px_rgba(244,114,182,0.2)]"
+                className="relative w-full aspect-square rounded-3xl overflow-hidden shadow-primary-soft"
                 style={{
-                  background: `linear-gradient(135deg, ${product.gradient_from || "#f472b6"} 0%, ${product.gradient_to || "#ec4899"} 100%)`,
+                  background: `linear-gradient(135deg, ${product.gradient_from || "var(--color-primary)"} 0%, ${product.gradient_to || "var(--color-primary-hover)"} 100%)`,
                 }}
               >
                 <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 bg-white/10 rounded-full blur-3xl" />
@@ -232,13 +258,22 @@ export function ProductDetailClient({
               {/* Badges */}
               <div className="flex gap-2 flex-wrap mb-3">
                 {product.badge && (
-                  <span className="inline-flex items-center bg-pink-100 text-pink-600 text-xs font-bold px-3 py-1.5 rounded-full border border-pink-200 tracking-wide">
+                  <span className="inline-flex items-center bg-primary-bg-soft text-primary-hover text-xs font-bold px-3 py-1.5 rounded-full border border-primary/20 tracking-wide">
                     🏆 {product.badge}
                   </span>
                 )}
                 <span className={`inline-flex items-center text-xs font-bold px-3 py-1.5 rounded-full border ${status.color}`}>
                   {status.text}
                 </span>
+                {inventoryStock === null ? (
+                  <span className="inline-flex items-center bg-indigo-50/50 text-indigo-700/60 text-xs font-bold px-3 py-1.5 rounded-full border border-indigo-100/50 animate-pulse">
+                    📦 Memuat stok...
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1.5 rounded-full border border-indigo-200">
+                    📦 Sisa Stok: {inventoryStock} unit
+                  </span>
+                )}
               </div>
 
               {/* Product Title */}
@@ -251,7 +286,7 @@ export function ProductDetailClient({
 
               {/* Price block */}
               <div className="flex items-baseline gap-3 flex-wrap mb-4">
-                <span className="text-3xl md:text-4xl font-extrabold text-pink-500 tracking-tight">
+                <span className="text-3xl md:text-4xl font-extrabold text-primary tracking-tight">
                   Rp {displayPrice.toLocaleString("id-ID")}
                 </span>
                 {showDiscount && (
@@ -260,7 +295,7 @@ export function ProductDetailClient({
                   </span>
                 )}
                 {showDiscount && (
-                  <span className="bg-pink-100 text-pink-600 text-xs font-bold px-2.5 py-1 rounded-full border border-pink-200">
+                  <span className="bg-primary-bg-soft text-primary-hover text-xs font-bold px-2.5 py-1 rounded-full border border-primary/20">
                     Hemat {discount}%
                   </span>
                 )}
@@ -280,32 +315,32 @@ export function ProductDetailClient({
                   className={`w-full font-bold text-base py-4 rounded-[14px] flex items-center justify-center gap-2 transition-all ${
                     isOutOfStock
                       ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none'
-                      : 'bg-gradient-to-r from-pink-400 to-pink-500 text-white shadow-[0_4px_24px_rgba(244,114,182,0.35)] hover:from-pink-500 hover:to-pink-600 hover:scale-105'
+                      : 'bg-gradient-to-r from-primary to-primary-hover text-white shadow-primary-soft hover:opacity-90 hover:scale-105'
                   }`}
                 >
                   {isOutOfStock ? '❌ Stok Habis' : 'ORDER SEKARANG 💕'}
                 </motion.button>
               </div>
 
-              <div className="md:hidden h-px bg-pink-100 mb-6" />
+              <div className="md:hidden h-px bg-primary-bg-soft mb-6" />
 
               {/* Tentang Produk */}
               <section className="mb-6">
                 <h3 className="text-base font-bold text-gray-800 mb-3 flex items-center gap-2">
-                  Tentang Produk <span className="text-pink-400">💕</span>
+                  Tentang Produk <span className="text-primary">💕</span>
                 </h3>
-                <div className="bg-white rounded-3xl p-5 shadow-[0_4px_24px_rgba(244,114,182,0.1)] border border-pink-100 flex flex-col gap-4">
+                <div className="bg-white rounded-3xl p-5 shadow-primary-soft/10 border border-primary-bg-soft flex flex-col gap-4">
                   <p className="text-sm text-gray-500 leading-relaxed">
                     {product.description}
                   </p>
-                  <div className="h-px bg-pink-100" />
+                  <div className="h-px bg-primary-bg-soft" />
                   {product.features && product.features.length > 0 && (
                     <ul className="flex flex-col gap-3">
                       {product.features.map((feature: any, idx: number) => {
                         const Icon = featureIcons[idx % featureIcons.length];
                         return (
                           <li key={idx} className="flex items-start gap-3">
-                            <Icon size={17} className="text-pink-400 mt-0.5 shrink-0" />
+                            <Icon size={17} className="text-primary mt-0.5 shrink-0" />
                             <span className="text-sm font-medium text-gray-700">
                               {feature.question || feature}
                             </span>
@@ -331,17 +366,17 @@ export function ProductDetailClient({
                           key={idx}
                           className={`rounded-2xl overflow-hidden transition-all duration-200 cursor-pointer ${
                             isOpen
-                              ? "bg-white border border-pink-200 shadow-[0_4px_16px_rgba(244,114,182,0.1)]"
-                              : "bg-pink-50 hover:bg-pink-100"
+                              ? "bg-white border border-primary/20 shadow-primary-soft/10"
+                              : "bg-primary-bg-soft hover:bg-primary-bg-soft"
                           }`}
                           onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
                         >
                           <div className="flex items-center justify-between p-4">
-                            <span className={`text-sm font-semibold flex-1 pr-2 ${isOpen ? "text-pink-500" : "text-gray-700"}`}>
+                            <span className={`text-sm font-semibold flex-1 pr-2 ${isOpen ? "text-primary" : "text-gray-700"}`}>
                               {item.question}
                             </span>
                             {isOpen ? (
-                              <ChevronUp size={17} className="text-pink-400 shrink-0" />
+                              <ChevronUp size={17} className="text-primary shrink-0" />
                             ) : (
                               <ChevronDown size={17} className="text-gray-400 shrink-0" />
                             )}
@@ -378,7 +413,7 @@ export function ProductDetailClient({
             initial={{ y: 80, opacity: 0 }}
             animate={{ y: 0, opacity: 1 }}
             transition={{ delay: 0.3, type: "spring", damping: 20 }}
-            className="w-full max-w-[480px] bg-white/95 backdrop-blur-md border-t border-pink-100 px-4 pt-3 pb-6 rounded-t-[24px] shadow-[0_-4px_24px_rgba(244,114,182,0.15)] pointer-events-auto"
+            className="w-full max-w-[480px] bg-white/95 backdrop-blur-md border-t border-primary-bg-soft px-4 pt-3 pb-6 rounded-t-[24px] shadow-[0_-4px_24px_color-mix(in_srgb,var(--color-primary)_15%,transparent)] pointer-events-auto"
           >
             <motion.button
               whileHover={isOutOfStock ? {} : { scale: 1.03 }}
@@ -388,7 +423,7 @@ export function ProductDetailClient({
               className={`w-full font-bold text-base py-4 rounded-[14px] flex items-center justify-center gap-2 transition-all ${
                 isOutOfStock
                   ? 'bg-gray-300 text-gray-500 cursor-not-allowed shadow-none'
-                  : 'bg-gradient-to-r from-pink-400 to-pink-500 text-white shadow-[0_4px_24px_rgba(244,114,182,0.4)] hover:from-pink-500 hover:to-pink-600 hover:scale-105'
+                  : 'bg-gradient-to-r from-primary to-primary-hover text-white shadow-primary-soft hover:opacity-90 hover:scale-105'
               }`}
             >
               {isOutOfStock ? '❌ Stok Habis' : 'ORDER SEKARANG 💕'}
@@ -405,6 +440,11 @@ export function ProductDetailClient({
         productSlug={product.slug}
         productName={product.name}
         storeContact={storeContact}
+        paymentMode={paymentMode}
+        productPrice={product.current_price}
+        flashSalePrice={flashSalePrice}
+        userId={userId}
+        availableStock={inventoryStock}
       />
     </>
   );

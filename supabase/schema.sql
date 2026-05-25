@@ -17,6 +17,9 @@ create table store_configs (
   contact_telegram text,
   contact_instagram text,
   theme_color text default '#F472B6',
+  brand_emoji text default '✨',
+  admin_wa_number text,
+  payment_mode text default 'manual',
   created_at timestamp with time zone default timezone('utc'::text, now()) not null,
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null,
   constraint single_row check (id = 1)
@@ -81,13 +84,59 @@ create table flash_sales (
   updated_at timestamp with time zone default timezone('utc'::text, now()) not null
 );
 
+-- 6. PROFILES (1:1 with auth.users)
+create table profiles (
+  id uuid references auth.users(id) on delete cascade primary key,
+  full_name text,
+  whatsapp_number text,
+  role text default 'user' check (role in ('user', 'admin')),
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- 7. INVENTORY (digital stock per product)
+create table inventory (
+  id serial primary key,
+  product_id integer references products(id) on delete cascade not null,
+  content_data text not null,
+  is_sold boolean default false,
+  sold_to uuid references auth.users(id) on delete set null,
+  sold_at timestamp with time zone,
+  order_id integer references orders(id) on delete set null,
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- Performance indexes for inventory stock counting
+create index idx_inventory_product_sold on inventory(product_id, is_sold);
+create index idx_inventory_product_id on inventory(product_id);
+
+-- 8. ORDERS (purchase transactions)
+create table orders (
+  id serial primary key,
+  user_id uuid references auth.users(id) on delete set null not null,
+  product_id integer references products(id) on delete set null,
+  amount integer not null,
+  status text default 'pending' check (status in ('pending', 'settled', 'failed')),
+  reference_id text unique,
+  product_name text, -- denormalized for history display
+  created_at timestamp with time zone default timezone('utc'::text, now()) not null,
+  updated_at timestamp with time zone default timezone('utc'::text, now()) not null
+);
+
+-- ============================================================
 -- RLS Policies
+-- ============================================================
+
 -- Enable Row Level Security
 alter table store_configs enable row level security;
 alter table categories enable row level security;
 alter table products enable row level security;
 alter table banners enable row level security;
 alter table flash_sales enable row level security;
+alter table profiles enable row level security;
+alter table inventory enable row level security;
+alter table orders enable row level security;
 
 -- Public can read active data
 create policy "Public can view store configs" on store_configs for select using (true);
@@ -95,6 +144,80 @@ create policy "Public can view active categories" on categories for select using
 create policy "Public can view active products" on products for select using (is_active = true);
 create policy "Public can view active banners" on banners for select using (is_active = true);
 create policy "Public can view active flash sales" on flash_sales for select using (is_active = true);
+
+-- Profiles: user can read/update own profile
+create policy "Users can view own profile"
+  on profiles for select
+  using (auth.uid() = id);
+
+create policy "Users can update own profile"
+  on profiles for update
+  using (auth.uid() = id)
+  with check (auth.uid() = id);
+
+-- Profiles: admin can view all profiles
+create or replace function public.is_admin()
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1 from profiles
+    where id = auth.uid() and role = 'admin'
+  );
+$$;
+
+create policy "Admin can view all profiles"
+  on profiles for select
+  using ( is_admin() );
+
+-- Profiles: admin can manage all profiles
+create policy "Admin can manage all profiles"
+  on profiles for all
+  using ( is_admin() );
+
+-- Inventory: public can check stock (read only)
+create policy "Public can view inventory stock"
+  on inventory for select
+  using (true);
+
+-- Inventory: admin can manage inventory
+create policy "Admin can manage inventory"
+  on inventory for all
+  using (
+    exists (
+      select 1 from profiles p where p.id = auth.uid() and p.role = 'admin'
+    )
+  );
+
+-- Orders: user can view own orders
+create policy "Users can view own orders"
+  on orders for select
+  using (auth.uid() = user_id);
+
+-- Orders: user can insert own orders
+create policy "Users can create own orders"
+  on orders for insert
+  with check (auth.uid() = user_id);
+
+-- Orders: admin can view all orders
+create policy "Admin can view all orders"
+  on orders for select
+  using (
+    exists (
+      select 1 from profiles p where p.id = auth.uid() and p.role = 'admin'
+    )
+  );
+
+-- Orders: admin can manage all orders
+create policy "Admin can manage all orders"
+  on orders for all
+  using (
+    exists (
+      select 1 from profiles p where p.id = auth.uid() and p.role = 'admin'
+    )
+  );
 
 -- Storage bucket creation (run in Supabase UI or using storage-api)
 -- Bucket 1: images  → Store config / popup hero image
@@ -118,7 +241,10 @@ create policy "Auth Insert banner-images" on storage.objects for insert with che
 create policy "Auth Update banner-images" on storage.objects for update using ( bucket_id = 'banner-images' and auth.role() = 'authenticated' );
 create policy "Auth Delete banner-images" on storage.objects for delete using ( bucket_id = 'banner-images' and auth.role() = 'authenticated' );
 
--- Function to automatically update updated_at
+-- ============================================================
+-- TRIGGERS — Auto-update updated_at
+-- ============================================================
+
 create or replace function handle_updated_at()
 returns trigger as $$
 begin
@@ -132,6 +258,33 @@ create trigger categories_updated_at before update on categories for each row ex
 create trigger products_updated_at before update on products for each row execute procedure handle_updated_at();
 create trigger banners_updated_at before update on banners for each row execute procedure handle_updated_at();
 create trigger flash_sales_updated_at before update on flash_sales for each row execute procedure handle_updated_at();
+create trigger profiles_updated_at before update on profiles for each row execute procedure handle_updated_at();
+create trigger inventory_updated_at before update on inventory for each row execute procedure handle_updated_at();
+create trigger orders_updated_at before update on orders for each row execute procedure handle_updated_at();
+
+-- ============================================================
+-- TRIGGER — Auto-create profile on user signup
+-- ============================================================
+
+create or replace function handle_new_user()
+returns trigger as $$
+begin
+  insert into public.profiles (id, full_name)
+  values (
+    new.id,
+    coalesce(new.raw_user_meta_data ->> 'full_name', '')
+  );
+  return new;
+end;
+$$ language plpgsql security definer;
+
+create trigger on_auth_user_created
+  after insert on auth.users
+  for each row execute procedure handle_new_user();
+
+-- ============================================================
+-- RPC Functions
+-- ============================================================
 
 -- RPC: Atomically increment view_count for a product
 create or replace function increment_view_count(row_id integer)

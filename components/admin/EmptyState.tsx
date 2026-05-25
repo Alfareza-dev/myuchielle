@@ -33,7 +33,7 @@ export function EmptyState({
         </div>
         {/* Decorative dots */}
         <span className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-pink-200 opacity-70" />
-        <span className="absolute -bottom-1 -left-2 w-2 h-2 rounded-full bg-pink-300 opacity-50" />
+        <span className="absolute -bottom-1 -left-2 w-2 h-2 rounded-full bg-primary/50 opacity-50" />
       </div>
 
       <p className="text-gray-700 font-bold text-base mt-1">{title}</p>
@@ -47,7 +47,7 @@ export function EmptyState({
       {actionLabel && onAction && (
         <button
           onClick={onAction}
-          className="mt-5 inline-flex items-center gap-2 bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-[0_4px_14px_rgba(244,114,182,0.3)] transition-all hover:scale-105 active:scale-95"
+          className="mt-5 inline-flex items-center gap-2 bg-gradient-to-r from-primary to-primary-hover hover:opacity-90 text-white text-sm font-bold px-5 py-2.5 rounded-xl shadow-primary-soft transition-all hover:scale-105 active:scale-95"
         >
           {actionLabel}
         </button>
